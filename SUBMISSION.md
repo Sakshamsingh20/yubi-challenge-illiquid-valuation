@@ -1,8 +1,8 @@
 **Submission Header:** Problem 2 – Illiquid Asset Valuation & Uncertainty Calibration  
 **Candidate Name:** Saksham Singh  
-**Institution & Roll Identifier:** [VIT | Roll Number]  
+**Institution & Roll Identifier:** Vellore Institute of Technology | 23BAI10834  
 **GitHub Repository Link:** https://github.com/Sakshamsingh20/yubi-challenge-illiquid-valuation  
-**Target Commit Hash:** [Update with final HEAD SHA after adding Roll Number]  
+**Target Commit Hash:** Frozen HEAD on `master` (submitted via CDC portal)  
 
 ## 1. Problem Definition
 Institutional corporate bond markets are predominantly over-the-counter and illiquid: many instruments trade infrequently, leaving stale quotes and wide bid-ask spreads. A point-price estimate alone is insufficient for risk, collateral haircuts, and NAV marking. The engineering objective is to build a deterministic, high-throughput inference engine that prices non-actively traded fixed-income instruments and outputs mathematically calibrated, finite-sample confidence intervals in both yield (bps) and clean-price space.
