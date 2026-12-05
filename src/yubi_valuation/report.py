@@ -397,13 +397,16 @@ def generate_html_report(
     animation: bootPop 0.5s cubic-bezier(0.22, 1, 0.36, 1);
   }}
   @keyframes bootPop {{ from {{ opacity: 0; transform: translateY(16px) scale(0.97); }} to {{ opacity: 1; transform: translateY(0) scale(1); }} }}
+  @keyframes bootBar {{ from {{ width: 0%; }} to {{ width: 100%; }} }}
+  .boot-progress {{ height: 4px; width: 100%; background: rgba(255,255,255,0.08); border-radius: 999px; overflow: hidden; margin-top: 16px; }}
+  .boot-progress-fill {{ height: 100%; background: linear-gradient(90deg, #3b82f6, #10b981); border-radius: 999px; animation: bootBar 1.6s cubic-bezier(0.22, 1, 0.36, 1) forwards; }}
   .boot-step {{ font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-family: "JetBrains Mono", ui-monospace, monospace; }}
   .boot-ok {{ color: #10b981; font-weight: 700; }}
   .launch-btn {{
-    width: 100%; margin-top: 18px; padding: 12px 16px; border-radius: 12px;
+    width: 100%; margin-top: 14px; padding: 10px 16px; border-radius: 12px;
     border: 1px solid rgba(96, 165, 250, 0.45);
     background: linear-gradient(135deg, rgba(59, 130, 246, 0.35), rgba(139, 92, 246, 0.35));
-    color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
+    color: #fff; font-weight: 700; font-size: 13px; cursor: pointer;
     box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 8px 20px rgba(37, 99, 235, 0.25);
     transition: transform 0.15s ease, box-shadow 0.15s ease;
   }}
@@ -414,19 +417,12 @@ def generate_html_report(
 <div id="bootOverlay">
   <div class="boot-card">
     <div class="brand" style="font-size:19px;"><span class="live-dot"></span>Yubi Quant Desk</div>
-    <div class="sub" style="margin-bottom:16px;">Illiquid Fixed-Income Valuation &amp; Conformal Terminal</div>
-    <div style="margin-bottom:14px;">
-      <div class="sub" style="margin-bottom:4px;">Desk Operator / Candidate ID</div>
-      <input id="bootUser" type="text" value="Saksham Singh · 23BAI10834" style="width:100%;" />
-    </div>
-    <div style="margin-bottom:14px;">
-      <div class="sub" style="margin-bottom:4px;">Access Key</div>
-      <input type="password" value="••••••••••••" style="width:100%;" />
-    </div>
+    <div class="sub" style="margin-bottom:16px;">Initializing Illiquid Fixed-Income &amp; Conformal Engine&hellip;</div>
     <div class="boot-step"><span>NSS Sovereign Curve</span><span class="boot-ok">CALIBRATED</span></div>
     <div class="boot-step"><span>Monotonic Credit Surface</span><span class="boot-ok">VERIFIED</span></div>
     <div class="boot-step"><span>Mondrian CQR + ACI Engine</span><span class="boot-ok">57/57 PASS</span></div>
-    <button class="launch-btn" onclick="unlockTerminal()">Launch Terminal &rarr;</button>
+    <div class="boot-progress"><div class="boot-progress-fill"></div></div>
+    <button class="launch-btn" onclick="unlockTerminal()">Enter Terminal Now &rarr;</button>
   </div>
 </div>
 <div class="topbar">
@@ -754,8 +750,10 @@ function exportCsv() {{
 }}
 
 function unlockTerminal() {{
-  document.getElementById('bootOverlay').classList.add('unlocked');
+  const ov = document.getElementById('bootOverlay');
+  if (ov) ov.classList.add('unlocked');
 }}
+setTimeout(unlockTerminal, 1700);
 document.addEventListener('keydown', (e) => {{
   const ov = document.getElementById('bootOverlay');
   if (e.key === 'Enter' && ov && !ov.classList.contains('unlocked')) unlockTerminal();
