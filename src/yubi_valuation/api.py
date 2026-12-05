@@ -2,9 +2,11 @@
 
 from __future__ import annotations
 
+from pathlib import Path
 from typing import List
 
 from fastapi import FastAPI, HTTPException, Query
+from fastapi.responses import HTMLResponse
 
 from yubi_valuation.domain import BondValuationResult, MarketObservation
 from yubi_valuation.engine import IlliquidValuationEngine
@@ -25,6 +27,14 @@ def get_engine() -> IlliquidValuationEngine:
         train_obs, cal_obs, _ = simulate_market_dataset(n_observations=1500, seed=42)
         _ENGINE = IlliquidValuationEngine(seed=42).fit(tenors, yields, train_obs, cal_obs)
     return _ENGINE
+
+
+@app.get("/", response_class=HTMLResponse)
+def dashboard() -> str:
+    report_file = Path("artifacts/valuation_report.html")
+    if report_file.exists():
+        return report_file.read_text(encoding="utf-8")
+    return "<h1>Yubi Illiquid Valuation API</h1><p>Run <code>make run</code> to generate the dashboard, or visit <a href='/docs'>/docs</a>.</p>"
 
 
 @app.get("/health")

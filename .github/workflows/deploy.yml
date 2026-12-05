@@ -1,0 +1,57 @@
+name: CI & Deploy Valuation Dashboard
+
+on:
+  push:
+    branches: [master]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  test-and-build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11.3"
+
+      - name: Install pinned dependencies
+        run: pip install --no-cache-dir -r requirements.txt
+
+      - name: Run 55 invariant and stress tests
+        env:
+          PYTHONPATH: src
+        run: pytest tests/ -v
+
+      - name: Run end-to-end valuation & generate dashboard
+        env:
+          PYTHONPATH: src
+        run: |
+          python -m yubi_valuation.cli run --seed 42 --n-bonds 2500 --output-dir public_site
+          cp public_site/valuation_report.html public_site/index.html
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: public_site
+
+  deploy:
+    needs: test-and-build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
