@@ -52,18 +52,18 @@ def _build_dual_calibration_svg(
         ticks += f'<text x="{pad - 8}" y="{y + 3:.1f}" font-size="10" text-anchor="end" fill="#64748b">{int(val*100)}%</text>'
 
     legend = (
-        f'<rect x="{pad + 10}" y="{pad + 8}" width="10" height="10" fill="#2563eb"/>'
-        f'<text x="{pad + 25}" y="{pad + 17}" font-size="11" fill="#334155">Latent Fair Value</text>'
-        f'<rect x="{pad + 145}" y="{pad + 8}" width="10" height="10" fill="#10b981"/>'
-        f'<text x="{pad + 160}" y="{pad + 17}" font-size="11" fill="#334155">Observed Market Trade</text>'
+        f'<rect x="{pad + 10}" y="{pad + 8}" width="10" height="10" rx="2" fill="#3b82f6"/>'
+        f'<text x="{pad + 25}" y="{pad + 17}" font-size="11" fill="var(--text)">Latent Fair Value</text>'
+        f'<rect x="{pad + 145}" y="{pad + 8}" width="10" height="10" rx="2" fill="#10b981"/>'
+        f'<text x="{pad + 160}" y="{pad + 17}" font-size="11" fill="var(--text)">Observed Market Trade</text>'
     )
 
     return (
         f'<svg viewBox="0 0 {w} {h}" width="100%" height="270">'
-        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="var(--plot-bg)" stroke="var(--border)"/>'
+        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" rx="8" fill="var(--plot-bg)" stroke="var(--border)"/>'
         f"{diag}{poly_fair}{poly_trade}{dots}{ticks}{legend}"
-        f'<text x="{w/2}" y="{h - 2}" font-size="11" text-anchor="middle" fill="#64748b">Nominal Coverage</text>'
-        f'<text x="12" y="{h/2}" font-size="11" text-anchor="middle" fill="#64748b" transform="rotate(-90 12 {h/2})">Empirical Coverage</text>'
+        f'<text x="{w/2}" y="{h - 2}" font-size="11" text-anchor="middle" fill="var(--muted)">Nominal Coverage</text>'
+        f'<text x="12" y="{h/2}" font-size="11" text-anchor="middle" fill="var(--muted)" transform="rotate(-90 12 {h/2})">Empirical Coverage</text>'
         "</svg>"
     )
 
@@ -91,16 +91,16 @@ def _build_nss_and_forward_svg(nss: NSSParameters) -> str:
 
     return (
         f'<svg viewBox="0 0 {w} {h}" width="100%" height="270">'
-        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="var(--plot-bg)" stroke="var(--border)"/>'
-        f'<polyline fill="none" stroke="#059669" stroke-width="2.5" points="{pts_spot}"/>'
+        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" rx="8" fill="var(--plot-bg)" stroke="var(--border)"/>'
+        f'<polyline fill="none" stroke="#10b981" stroke-width="2.5" points="{pts_spot}"/>'
         f'<polyline fill="none" stroke="#f59e0b" stroke-width="2" stroke-dasharray="5 3" points="{pts_fwd}"/>'
-        f'<rect x="{pad + 10}" y="{pad + 8}" width="10" height="10" fill="#059669"/>'
-        f'<text x="{pad + 25}" y="{pad + 17}" font-size="11" fill="#334155">NSS Spot Yield</text>'
-        f'<rect x="{pad + 130}" y="{pad + 8}" width="10" height="10" fill="#f59e0b"/>'
-        f'<text x="{pad + 145}" y="{pad + 17}" font-size="11" fill="#334155">Instantaneous Forward</text>'
-        f'<text x="{w/2}" y="{h - 6}" font-size="11" text-anchor="middle" fill="#64748b">Maturity (Years 0.25 - 20)</text>'
-        f'<text x="{pad - 6}" y="{sy(float(spot_pct[0])):.1f}" font-size="10" text-anchor="end" fill="#059669">{spot_pct[0]:.2f}%</text>'
-        f'<text x="{w - pad + 4}" y="{sy(float(spot_pct[-1])):.1f}" font-size="10" text-anchor="start" fill="#059669">{spot_pct[-1]:.2f}%</text>'
+        f'<rect x="{pad + 10}" y="{pad + 8}" width="10" height="10" rx="2" fill="#10b981"/>'
+        f'<text x="{pad + 25}" y="{pad + 17}" font-size="11" fill="var(--text)">NSS Spot Yield</text>'
+        f'<rect x="{pad + 130}" y="{pad + 8}" width="10" height="10" rx="2" fill="#f59e0b"/>'
+        f'<text x="{pad + 145}" y="{pad + 17}" font-size="11" fill="var(--text)">Instantaneous Forward</text>'
+        f'<text x="{w/2}" y="{h - 6}" font-size="11" text-anchor="middle" fill="var(--muted)">Maturity (Years 0.25 - 20)</text>'
+        f'<text x="{pad - 6}" y="{sy(float(spot_pct[0])):.1f}" font-size="10" text-anchor="end" fill="#10b981">{spot_pct[0]:.2f}%</text>'
+        f'<text x="{w - pad + 4}" y="{sy(float(spot_pct[-1])):.1f}" font-size="10" text-anchor="start" fill="#10b981">{spot_pct[-1]:.2f}%</text>'
         "</svg>"
     )
 
@@ -120,11 +120,11 @@ def _build_aci_recovery_svg(rolling_cov: List[float]) -> str:
     pts = " ".join(f"{sx(i):.1f},{sy(v):.1f}" for i, v in enumerate(rolling_cov))
     return (
         f'<svg viewBox="0 0 {w} {h}" width="100%" height="240">'
-        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" fill="var(--plot-bg)" stroke="var(--border)"/>'
+        f'<rect x="{pad}" y="{pad}" width="{plot_w}" height="{plot_h}" rx="8" fill="var(--plot-bg)" stroke="var(--border)"/>'
         f'<line x1="{pad}" y1="{target_y:.1f}" x2="{w - pad}" y2="{target_y:.1f}" stroke="#ef4444" stroke-dasharray="4 4" stroke-width="1.5"/>'
-        f'<polyline fill="none" stroke="#8b5cf6" stroke-width="2.5" points="{pts}"/>'
+        f'<polyline fill="none" stroke="#a78bfa" stroke-width="2.5" points="{pts}"/>'
         f'<text x="{pad + 8}" y="{target_y - 6:.1f}" font-size="10" fill="#ef4444">90% Target Coverage</text>'
-        f'<text x="{w/2}" y="{h - 6}" font-size="11" text-anchor="middle" fill="#64748b">Streaming Bonds Under CREDIT_WIDENING_SHOCK (50-bond rolling window)</text>'
+        f'<text x="{w/2}" y="{h - 6}" font-size="11" text-anchor="middle" fill="var(--muted)">Streaming Bonds Under CREDIT_WIDENING_SHOCK (50-bond rolling window)</text>'
         "</svg>"
     )
 
@@ -215,46 +215,164 @@ def generate_html_report(
 <meta name="viewport" content="width=device-width, initial-scale=1"/>
 <title>Yubi Fixed-Income Terminal — Illiquid Valuation & Conformal Calibration</title>
 <style>
-  :root {{ --bg: #f1f5f9; --card: #ffffff; --text: #0f172a; --muted: #64748b; --border: #e2e8f0; --plot-bg: #f8fafc; --accent: #1d4ed8; }}
-  body.dark {{ --bg: #0b1120; --card: #111827; --text: #f8fafc; --muted: #94a3b8; --border: #1e293b; --plot-bg: #0f172a; --accent: #60a5fa; }}
-  body {{ font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; margin: 0; background: var(--bg); color: var(--text); }}
-  .topbar {{ background: var(--card); border-bottom: 1px solid var(--border); padding: 14px 24px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; z-index: 10; }}
-  .brand {{ font-size: 18px; font-weight: 700; }}
-  .sub {{ font-size: 12px; color: var(--muted); }}
-  .tabs {{ display: flex; gap: 8px; padding: 14px 24px 0; border-bottom: 1px solid var(--border); background: var(--card); flex-wrap: wrap; }}
-  .tab-btn {{ padding: 10px 16px; border: none; background: transparent; color: var(--muted); font-weight: 600; cursor: pointer; border-bottom: 2px solid transparent; font-size: 13px; }}
-  .tab-btn.active {{ color: var(--accent); border-bottom-color: var(--accent); }}
-  .container {{ max-width: 1240px; margin: 20px auto; padding: 0 20px; }}
-  .tab-pane {{ display: none; }}
+  :root {{
+    --bg: #060b16;
+    --bg-grad: radial-gradient(circle at 12% 15%, rgba(59, 130, 246, 0.22), transparent 42%),
+               radial-gradient(circle at 85% 18%, rgba(139, 92, 246, 0.18), transparent 40%),
+               radial-gradient(circle at 50% 88%, rgba(16, 185, 129, 0.14), transparent 45%), #060b16;
+    --card: rgba(17, 25, 40, 0.58);
+    --card-hover: rgba(25, 36, 56, 0.72);
+    --text: #f8fafc;
+    --muted: #94a3b8;
+    --border: rgba(255, 255, 255, 0.12);
+    --specular: rgba(255, 255, 255, 0.18);
+    --plot-bg: rgba(15, 23, 42, 0.55);
+    --accent: #60a5fa;
+    --accent-glow: rgba(96, 165, 250, 0.25);
+  }}
+  body.light {{
+    --bg: #eef2ff;
+    --bg-grad: radial-gradient(circle at 15% 15%, rgba(59, 130, 246, 0.18), transparent 42%),
+               radial-gradient(circle at 85% 20%, rgba(139, 92, 246, 0.14), transparent 40%),
+               radial-gradient(circle at 50% 88%, rgba(16, 185, 129, 0.12), transparent 45%), #f1f5f9;
+    --card: rgba(255, 255, 255, 0.68);
+    --card-hover: rgba(255, 255, 255, 0.86);
+    --text: #0f172a;
+    --muted: #475569;
+    --border: rgba(15, 23, 42, 0.10);
+    --specular: rgba(255, 255, 255, 0.85);
+    --plot-bg: rgba(248, 250, 252, 0.75);
+    --accent: #2563eb;
+    --accent-glow: rgba(37, 99, 235, 0.16);
+  }}
+  * {{ box-sizing: border-box; }}
+  body {{
+    font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", "Segoe UI", Roboto, sans-serif;
+    margin: 0;
+    min-height: 100vh;
+    background: var(--bg-grad);
+    background-attachment: fixed;
+    color: var(--text);
+    -webkit-font-smoothing: antialiased;
+  }}
+  code, td:nth-child(n+2), .kpi-val, #pr_out {{
+    font-family: "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-variant-numeric: tabular-nums;
+  }}
+  .topbar {{
+    background: var(--card);
+    backdrop-filter: blur(22px) saturate(170%);
+    -webkit-backdrop-filter: blur(22px) saturate(170%);
+    border-bottom: 1px solid var(--border);
+    box-shadow: inset 0 -1px 0 var(--border);
+    padding: 14px 28px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: sticky;
+    top: 0;
+    z-index: 20;
+  }}
+  .brand {{ font-size: 18px; font-weight: 700; letter-spacing: -0.02em; display: flex; align-items: center; gap: 10px; }}
+  .live-dot {{ width: 8px; height: 8px; border-radius: 50%; background: #10b981; box-shadow: 0 0 10px #10b981; display: inline-block; }}
+  .sub {{ font-size: 12px; color: var(--muted); margin-top: 2px; }}
+  .tabs-wrap {{ padding: 14px 24px 0; max-width: 1280px; margin: 0 auto; }}
+  .tabs {{
+    display: inline-flex;
+    gap: 6px;
+    padding: 6px;
+    border-radius: 14px;
+    background: var(--card);
+    backdrop-filter: blur(20px) saturate(160%);
+    -webkit-backdrop-filter: blur(20px) saturate(160%);
+    border: 1px solid var(--border);
+    box-shadow: inset 0 1px 0 var(--specular), 0 8px 24px rgba(0, 0, 0, 0.16);
+    flex-wrap: wrap;
+  }}
+  .tab-btn {{
+    padding: 9px 16px;
+    border: none;
+    border-radius: 10px;
+    background: transparent;
+    color: var(--muted);
+    font-weight: 600;
+    cursor: pointer;
+    font-size: 13px;
+    transition: all 0.18s ease;
+  }}
+  .tab-btn:hover {{ color: var(--text); background: rgba(255,255,255,0.06); }}
+  .tab-btn.active {{
+    color: var(--text);
+    background: var(--accent-glow);
+    border: 1px solid rgba(96, 165, 250, 0.35);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.22);
+  }}
+  .container {{ max-width: 1280px; margin: 18px auto 32px; padding: 0 24px; }}
+  .tab-pane {{ display: none; animation: fadeIn 0.2s ease; }}
   .tab-pane.active {{ display: block; }}
-  .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 14px; margin-bottom: 18px; }}
-  .card {{ background: var(--card); border: 1px solid var(--border); border-radius: 10px; padding: 16px; margin-bottom: 16px; }}
-  .kpi-val {{ font-size: 24px; font-weight: 700; color: var(--accent); margin-top: 4px; }}
-  .kpi-lbl {{ font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }}
+  @keyframes fadeIn {{ from {{ opacity: 0; transform: translateY(4px); }} to {{ opacity: 1; transform: translateY(0); }} }}
+  .kpis {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-bottom: 18px; }}
+  .card {{
+    background: var(--card);
+    backdrop-filter: blur(22px) saturate(165%);
+    -webkit-backdrop-filter: blur(22px) saturate(165%);
+    border: 1px solid var(--border);
+    border-radius: 16px;
+    padding: 18px;
+    margin-bottom: 16px;
+    box-shadow: inset 0 1px 0 var(--specular), 0 12px 32px rgba(0, 0, 0, 0.22);
+    transition: background 0.2s ease, transform 0.2s ease;
+  }}
+  .card:hover {{ background: var(--card-hover); }}
+  .card h3 {{ margin: 0 0 12px; font-size: 14px; font-weight: 600; letter-spacing: -0.01em; }}
+  .kpi-val {{ font-size: 26px; font-weight: 700; color: var(--accent); margin-top: 6px; letter-spacing: -0.02em; }}
+  .kpi-lbl {{ font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 600; }}
   .grid2 {{ display: grid; grid-template-columns: repeat(auto-fit, minmax(460px, 1fr)); gap: 16px; }}
   table {{ width: 100%; border-collapse: collapse; font-size: 12.5px; }}
-  th, td {{ padding: 8px 10px; border-bottom: 1px solid var(--border); text-align: left; }}
-  th {{ color: var(--muted); font-weight: 600; }}
-  input, select {{ padding: 7px 10px; border-radius: 6px; border: 1px solid var(--border); background: var(--bg); color: var(--text); font-size: 13px; }}
-  .btn {{ padding: 7px 12px; border-radius: 6px; border: 1px solid var(--border); background: var(--card); color: var(--text); cursor: pointer; font-weight: 600; font-size: 12px; }}
-  .pill {{ padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; background: rgba(37,99,235,0.12); color: var(--accent); }}
+  th, td {{ padding: 9px 10px; border-bottom: 1px solid var(--border); text-align: left; }}
+  th {{ color: var(--muted); font-weight: 600; font-size: 11.5px; text-transform: uppercase; letter-spacing: 0.04em; }}
+  input, select {{
+    padding: 8px 12px;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.06);
+    color: var(--text);
+    font-size: 13px;
+    backdrop-filter: blur(10px);
+  }}
+  body.light input, body.light select {{ background: rgba(255,255,255,0.8); }}
+  .btn {{
+    padding: 8px 14px;
+    border-radius: 999px;
+    border: 1px solid var(--border);
+    background: rgba(255,255,255,0.08);
+    color: var(--text);
+    cursor: pointer;
+    font-weight: 600;
+    font-size: 12px;
+    backdrop-filter: blur(12px);
+  }}
+  .btn:hover {{ background: var(--accent-glow); }}
+  .pill {{ padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--accent-glow); color: var(--accent); border: 1px solid rgba(96,165,250,0.3); }}
 </style>
 </head>
 <body>
 <div class="topbar">
   <div>
-    <div class="brand">Yubi Institutional Fixed-Income Terminal</div>
+    <div class="brand"><span class="live-dot"></span>Yubi Institutional Fixed-Income Terminal</div>
     <div class="sub">Illiquid Asset Valuation &bull; Nelson-Siegel-Svensson &bull; Mondrian CQR + Adaptive Conformal Inference</div>
   </div>
-  <button class="btn" onclick="document.body.classList.toggle('dark')">Toggle Dark / Light</button>
+  <button class="btn" onclick="document.body.classList.toggle('light')">Light / Dark Glass</button>
 </div>
 
-<div class="tabs">
-  <button class="tab-btn active" onclick="openTab('tab1', this)">1. Overview &amp; Calibration</button>
-  <button class="tab-btn" onclick="openTab('tab2', this)">2. Curves &amp; Credit Matrix</button>
-  <button class="tab-btn" onclick="openTab('tab3', this)">3. Bond Explorer &amp; Live Pricer</button>
-  <button class="tab-btn" onclick="openTab('tab4', this)">4. Uncertainty &amp; Stress Lab</button>
-  <button class="tab-btn" onclick="openTab('tab5', this)">5. System &amp; Latency Audit</button>
+<div class="tabs-wrap">
+  <div class="tabs">
+    <button class="tab-btn active" onclick="openTab('tab1', this)">1. Overview &amp; Calibration</button>
+    <button class="tab-btn" onclick="openTab('tab2', this)">2. Curves &amp; Credit Matrix</button>
+    <button class="tab-btn" onclick="openTab('tab3', this)">3. Bond Explorer &amp; Live Pricer</button>
+    <button class="tab-btn" onclick="openTab('tab4', this)">4. Uncertainty &amp; Stress Lab</button>
+    <button class="tab-btn" onclick="openTab('tab5', this)">5. System &amp; Latency Audit</button>
+  </div>
 </div>
 
 <div class="container">

@@ -17,7 +17,7 @@ From a desk analyst or automated pricing service perspective:
 **Decision Trade-Off:** We predict *credit spread over NSS* rather than raw price directly. Predicting spread and mapping to price via exact cash-flow discounting preserves zero-arbitrage term-structure sensitivity across coupons, maturities, and day-count conventions.
 
 ## 3. User Interface Design
-The CLI (`make run`) generates a self-contained interactive HTML dashboard (`artifacts/valuation_report.html`) with inline SVG charts—requiring zero external CDNs—displaying the Reliability Curve (50%–95% nominal vs. empirical coverage), NSS Sovereign Curve, Mondrian liquidity-tier breakdown, adversarial stress matrix, and sample bond risk tables. A FastAPI microservice (`src/yubi_valuation/api.py`) exposes `/health` and `/v1/valuate` for programmatic integration.
+The CLI (`make run`) generates a self-contained 5-tab Liquid Glass institutional terminal (`artifacts/valuation_report.html`, deployed live to GitHub Pages) with inline SVG charts—requiring zero external CDNs—featuring Dual Reliability Curves, NSS Spot/Forward Curves, a 5×12 Sector×Rating Heatmap, an interactive in-browser Bond Pricer & Explorer, and an ACI Stress Lab. A FastAPI service (`src/yubi_valuation/api.py`) exposes `/health`, `/v1/metrics`, and `/v1/valuate`.
 
 ## 4. System Architecture & Technical Approach
 - **Financial Math (`math_core.py`):** Implements `ACT/365F`, `ACT/360`, `ACT/ACT`, `30/360`, and `30E/360`, backward-aligned coupon schedules, analytical Modified Duration, Convexity, DV01, and a hybrid Newton-Raphson + Brent YTM solver.
@@ -25,18 +25,18 @@ The CLI (`make run`) generates a self-contained interactive HTML dashboard (`art
 - **Uncertainty Calibration (`conformal.py`):** Native `xgboost.train` (`reg:quantileerror`) models learn non-linear microstructure residuals. Mondrian CQR computes finite-sample conformal quantiles $Q_{1-\alpha, g}$ per `LiquidityTier`, guaranteeing $\mathbb{P}(Y \in C_\alpha(X) \mid G=g) \ge 1 - \alpha$ under exchangeability, and decomposes uncertainty into epistemic and aleatoric components.
 
 ## 5. Invariants, Concurrency & Edge Conditions
-Guaranteed invariants verified by 55 automated `pytest` checks:
+Guaranteed invariants verified by 57 automated `pytest` checks:
 - **Accounting Parity:** `dirty_price == clean_price + accrued_interest` within $10^{-12}$; par bond prices at `100.0` on coupon dates.
 - **Monotonicity:** Strict inverse price-yield monotonicity, positive discount factors, and monotonic `AAA <= ... <= BB` credit spreads.
 - **Interval Ordering:** `lower <= point <= upper` in spread, yield, and clean-price space.
-- **Edge & Adversarial Handling:** Leap years, zero-coupon bonds, `STALE_QUOTE_GT_90D` / `WIDE_BID_ASK_GT_100BPS` flags, and stability under `LIQUIDITY_FREEZE`, `CREDIT_WIDENING_SHOCK`, and `STALE_QUOTE_BLACKOUT`.
+- **Edge & Adversarial Handling:** Leap years, zero-coupon bonds, `STALE_QUOTE_GT_90D` / `WIDE_BID_ASK_GT_100BPS` flags, engine `save`/`load` parity, and stability under `LIQUIDITY_FREEZE`, `CREDIT_WIDENING_SHOCK`, and `STALE_QUOTE_BLACKOUT`.
 
 ## 6. Empirical Benchmarks & Performance Metrics
 Evaluated on a 2,500-bond temporal split (`train=1500`, `cal=500`, `test=500`, `seed=42`, Python 3.11.3):
-- **90% Target Out-of-Sample:** `99.40%` coverage against latent fair value (`84.8 bps` / `₹3.66` mean width), `5.5 bps` point MAE, `84.9` Winkler score, `2.12` Pinball loss.
+- **90% Target Out-of-Sample:** `91.00%` observed trade coverage and `99.40%` latent fair-value coverage (`84.8 bps` / `₹3.66` mean width), `5.5 bps` point MAE, `84.9` Winkler score.
 - **Mondrian Group Widths (90%):** `LIQUID` `34.3 bps` (`97.93%`), `SEMI_LIQUID` `75.8 bps` (`100.00%`), `ILLIQUID` `133.9 bps` (`100.00%`).
-- **Stress Tests:** `LIQUIDITY_FREEZE` expands width to `164.9 bps` (`92.40%` coverage); `STALE_QUOTE_BLACKOUT` expands to `191.6 bps` (`84.80%` coverage).
-- **Latency & Throughput:** Single-bond `p50=1.71 ms`, `p95=3.57 ms`, `p99=4.16 ms`; batch throughput `2,651 bonds/sec`; full end-to-end runtime `3.98 s`.
+- **Stress & ACI Recovery:** `LIQUIDITY_FREEZE` expands width to `164.9 bps` (`92.40%` coverage). Under `CREDIT_WIDENING_SHOCK`, Adaptive Conformal Inference (ACI) recovers coverage from `19.40%` static to `69.20%` streaming.
+- **Latency & Throughput:** Single-bond `p50=2.34 ms`, `p95=3.32 ms`, `p99=5.39 ms`; batch throughput `2,462 bonds/sec`; full end-to-end runtime `5.61 s`.
 
 ## 7. Trade-Off Analysis & Scalability Limits
 - **Trade-Off:** Splitting 20% of data for conformal calibration trades slight training sample size for distribution-free finite-sample coverage guarantees.
