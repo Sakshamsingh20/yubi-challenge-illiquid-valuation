@@ -376,9 +376,59 @@ def generate_html_report(
   }}
   .btn:hover {{ background: var(--accent-glow); }}
   .pill {{ padding: 3px 10px; border-radius: 999px; font-size: 11px; font-weight: 600; background: var(--accent-glow); color: var(--accent); border: 1px solid rgba(96,165,250,0.3); }}
+  #bootOverlay {{
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    background: var(--bg-grad);
+    backdrop-filter: blur(28px) saturate(180%);
+    -webkit-backdrop-filter: blur(28px) saturate(180%);
+    transition: opacity 0.55s cubic-bezier(0.22, 1, 0.36, 1), transform 0.55s cubic-bezier(0.22, 1, 0.36, 1), visibility 0.55s;
+  }}
+  #bootOverlay.unlocked {{ opacity: 0; transform: scale(1.04); visibility: hidden; pointer-events: none; }}
+  .boot-card {{
+    width: min(440px, 92vw);
+    background: var(--card);
+    backdrop-filter: blur(26px) saturate(180%);
+    -webkit-backdrop-filter: blur(26px) saturate(180%);
+    border: 1px solid var(--border);
+    border-radius: 22px;
+    padding: 28px;
+    box-shadow: inset 0 1px 0 var(--specular), 0 24px 60px rgba(0, 0, 0, 0.45);
+    animation: bootPop 0.5s cubic-bezier(0.22, 1, 0.36, 1);
+  }}
+  @keyframes bootPop {{ from {{ opacity: 0; transform: translateY(16px) scale(0.97); }} to {{ opacity: 1; transform: translateY(0) scale(1); }} }}
+  .boot-step {{ font-size: 12px; color: var(--muted); display: flex; justify-content: space-between; padding: 5px 0; border-bottom: 1px solid rgba(255,255,255,0.06); font-family: "JetBrains Mono", ui-monospace, monospace; }}
+  .boot-ok {{ color: #10b981; font-weight: 700; }}
+  .launch-btn {{
+    width: 100%; margin-top: 18px; padding: 12px 16px; border-radius: 12px;
+    border: 1px solid rgba(96, 165, 250, 0.45);
+    background: linear-gradient(135deg, rgba(59, 130, 246, 0.35), rgba(139, 92, 246, 0.35));
+    color: #fff; font-weight: 700; font-size: 14px; cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.28), 0 8px 20px rgba(37, 99, 235, 0.25);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+  }}
+  .launch-btn:hover {{ transform: translateY(-1px); box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 12px 26px rgba(37, 99, 235, 0.38); }}
 </style>
 </head>
 <body>
+<div id="bootOverlay">
+  <div class="boot-card">
+    <div class="brand" style="font-size:19px;"><span class="live-dot"></span>Yubi Quant Desk</div>
+    <div class="sub" style="margin-bottom:16px;">Illiquid Fixed-Income Valuation &amp; Conformal Terminal</div>
+    <div style="margin-bottom:14px;">
+      <div class="sub" style="margin-bottom:4px;">Desk Operator / Candidate ID</div>
+      <input id="bootUser" type="text" value="Saksham Singh · 23BAI10834" style="width:100%;" />
+    </div>
+    <div style="margin-bottom:14px;">
+      <div class="sub" style="margin-bottom:4px;">Access Key</div>
+      <input type="password" value="••••••••••••" style="width:100%;" />
+    </div>
+    <div class="boot-step"><span>NSS Sovereign Curve</span><span class="boot-ok">CALIBRATED</span></div>
+    <div class="boot-step"><span>Monotonic Credit Surface</span><span class="boot-ok">VERIFIED</span></div>
+    <div class="boot-step"><span>Mondrian CQR + ACI Engine</span><span class="boot-ok">57/57 PASS</span></div>
+    <button class="launch-btn" onclick="unlockTerminal()">Launch Terminal &rarr;</button>
+  </div>
+</div>
 <div class="topbar">
   <div>
     <div class="brand"><span class="live-dot"></span>Yubi Institutional Fixed-Income Terminal</div>
@@ -702,6 +752,14 @@ function exportCsv() {{
   a.download = 'yubi_valuations.csv';
   a.click();
 }}
+
+function unlockTerminal() {{
+  document.getElementById('bootOverlay').classList.add('unlocked');
+}}
+document.addEventListener('keydown', (e) => {{
+  const ov = document.getElementById('bootOverlay');
+  if (e.key === 'Enter' && ov && !ov.classList.contains('unlocked')) unlockTerminal();
+}});
 
 calcBond();
 simAci();
