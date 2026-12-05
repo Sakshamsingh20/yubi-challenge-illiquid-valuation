@@ -8,8 +8,8 @@ from typing import Dict, List
 
 import numpy as np
 
-from yubi_valuation.domain import BondValuationResult, CalibrationMetrics, CreditRating
-from yubi_valuation.yield_curve import NSSParameters
+from yubi_valuation.domain import BondValuationResult, CalibrationMetrics, CreditRating, Sector
+from yubi_valuation.yield_curve import MonotonicCreditSpreadModel, NSSParameters
 
 
 def _build_dual_calibration_svg(
@@ -141,6 +141,8 @@ def generate_html_report(
     heatmap_5y: Dict[str, Dict[str, float]],
     sample_results: List[BondValuationResult],
     nss: NSSParameters,
+    spread_model: MonotonicCreditSpreadModel,
+    mondrian_q: Dict[float, Dict[str, float]],
 ) -> Path:
     """Write a self-contained 5-tab institutional HTML terminal."""
     output_path.parent.mkdir(parents=True, exist_ok=True)
@@ -207,6 +209,26 @@ def generate_html_report(
     )
 
     bench_5y_nss = float(nss.evaluate(np.array([5.0]))[0] * 100.0)
+    fitted_model_json = json.dumps(
+        {
+            "nss": {
+                "beta0": nss.beta0,
+                "beta1": nss.beta1,
+                "beta2": nss.beta2,
+                "beta3": nss.beta3,
+                "tau1": nss.tau1,
+                "tau2": nss.tau2,
+            },
+            "rating_cum_bps": [float(v) for v in np.cumsum(spread_model.rating_steps)],
+            "sector_offsets": {s.value: float(v) for s, v in spread_model.sector_offsets.items()},
+            "tenor_coef": spread_model.tenor_coef,
+            "log_tenor_coef": spread_model.log_tenor_coef,
+            "unsecured_premium": spread_model.unsecured_premium,
+            "callable_premium": spread_model.callable_premium,
+            "illiquidity_coef": spread_model.illiquidity_coef,
+            "mondrian_q": {str(k): v for k, v in mondrian_q.items()},
+        }
+    )
 
     html = f"""<!DOCTYPE html>
 <html lang="en">
@@ -422,17 +444,36 @@ def generate_html_report(
   <!-- TAB 3 -->
   <div id="tab3" class="tab-pane">
     <div class="card">
-      <h3>Interactive Fixed-Income Pricer &amp; Risk Calculator (5Y NSS Benchmark = {bench_5y_nss:.2f}%)</h3>
-      <div style="display:flex; gap:12px; flex-wrap:wrap; align-items:end; margin-bottom:12px;">
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:12px;">
+        <h3 style="margin:0;">Live Conformal Bond Pricer &amp; Uncertainty Engine (Powered by Fitted NSS + Monotonic Spread + Mondrian CQR)</h3>
+        <button class="btn" onclick="randomizeBond()">Simulate Unseen Bond</button>
+      </div>
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(145px, 1fr)); gap:10px; margin-bottom:14px;">
+        <div><div class="sub">Rating</div><select id="pr_rat" onchange="calcBond()">
+          <option value="0">AAA</option><option value="1">AA+</option><option value="2">AA</option><option value="3">AA-</option>
+          <option value="4">A+</option><option value="5" selected>A</option><option value="6">A-</option><option value="7">BBB+</option>
+          <option value="8">BBB</option><option value="9">BBB-</option><option value="10">BB+</option><option value="11">BB</option>
+        </select></div>
+        <div><div class="sub">Sector</div><select id="pr_sec" onchange="calcBond()">
+          <option value="PSU_BANK">PSU_BANK</option><option value="MANUFACTURING" selected>MANUFACTURING</option>
+          <option value="TELECOM_TECH">TELECOM_TECH</option><option value="INFRASTRUCTURE">INFRASTRUCTURE</option><option value="NBFC">NBFC</option>
+        </select></div>
         <div><div class="sub">Coupon (%)</div><input id="pr_cpn" type="number" step="0.1" value="8.5" oninput="calcBond()"/></div>
         <div><div class="sub">Maturity (Yrs)</div><input id="pr_mat" type="number" step="0.5" value="5.0" oninput="calcBond()"/></div>
-        <div><div class="sub">Credit Spread (bps)</div><input id="pr_spd" type="number" step="5" value="175" oninput="calcBond()"/></div>
         <div><div class="sub">Frequency</div><select id="pr_freq" onchange="calcBond()"><option value="2" selected>Semi-Annual</option><option value="1">Annual</option><option value="4">Quarterly</option></select></div>
+        <div><div class="sub">Days Stale</div><input id="pr_stale" type="number" step="5" min="0" max="365" value="45" oninput="calcBond()"/></div>
+        <div><div class="sub">Bid-Ask (bps)</div><input id="pr_ba" type="number" step="5" min="1" max="300" value="55" oninput="calcBond()"/></div>
+        <div><div class="sub">Confidence</div><select id="pr_cov" onchange="calcBond()">
+          <option value="0.5">50%</option><option value="0.7">70%</option><option value="0.8">80%</option><option value="0.9" selected>90%</option><option value="0.95">95%</option>
+        </select></div>
       </div>
-      <div id="pr_out" class="pill" style="font-size:13px; padding:8px 14px;"></div>
+      <div id="pr_out" class="pill" style="display:block; font-size:13px; padding:12px 16px; border-radius:12px; line-height:1.6;"></div>
     </div>
     <div class="card">
-      <h3>Out-of-Sample Bond Explorer</h3>
+      <div style="display:flex; justify-content:space-between; align-items:center; flex-wrap:wrap; gap:10px; margin-bottom:10px;">
+        <h3 style="margin:0;">Out-of-Sample Bond Explorer</h3>
+        <button class="btn" onclick="exportCsv()">Export Filtered CSV</button>
+      </div>
       <div style="display:flex; gap:10px; margin-bottom:12px; flex-wrap:wrap;">
         <input id="bx_search" type="text" placeholder="Search ISIN..." oninput="renderBonds()"/>
         <select id="bx_tier" onchange="renderBonds()"><option value="ALL">All Liquidity Tiers</option><option value="LIQUID">LIQUID</option><option value="SEMI_LIQUID">SEMI_LIQUID</option><option value="ILLIQUID">ILLIQUID</option></select>
@@ -457,8 +498,14 @@ def generate_html_report(
       </div>
     </div>
     <div class="card">
-      <h3>Adaptive Conformal Inference (ACI) Recovery Under CREDIT_WIDENING_SHOCK</h3>
-      {aci_svg}
+      <h3>Live Interactive Shock &amp; ACI Adaptation Simulator</h3>
+      <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:14px; margin-bottom:14px;">
+        <div><div class="sub">Credit Shock: <b id="lbl_shock">+180 bps</b></div><input id="sl_shock" type="range" min="0" max="350" step="10" value="180" style="width:100%" oninput="simAci()"/></div>
+        <div><div class="sub">ACI Learning Rate (&gamma;): <b id="lbl_gamma">0.08</b></div><input id="sl_gamma" type="range" min="0.01" max="0.20" step="0.01" value="0.08" style="width:100%" oninput="simAci()"/></div>
+        <div><div class="sub">Noise Volatility: <b id="lbl_noise">25 bps</b></div><input id="sl_noise" type="range" min="5" max="60" step="5" value="25" style="width:100%" oninput="simAci()"/></div>
+      </div>
+      <div id="aci_live_stats" class="pill" style="display:inline-block; margin-bottom:12px;"></div>
+      <div id="aci_live_svg">{aci_svg}</div>
     </div>
   </div>
 
@@ -490,7 +537,7 @@ def generate_html_report(
 
 <script>
 const BONDS = {bonds_json};
-const BENCH_5Y = {bench_5y_nss:.4f};
+const MODEL = {fitted_model_json};
 
 function openTab(id, btn) {{
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
@@ -499,13 +546,18 @@ function openTab(id, btn) {{
   btn.classList.add('active');
 }}
 
-function calcBond() {{
-  const cpn = parseFloat(document.getElementById('pr_cpn').value) / 100.0;
-  const mat = Math.max(parseFloat(document.getElementById('pr_mat').value), 0.5);
-  const spd = parseFloat(document.getElementById('pr_spd').value) / 10000.0;
-  const freq = parseInt(document.getElementById('pr_freq').value);
-  const y = (BENCH_5Y / 100.0) + spd;
-  const n = Math.round(mat * freq);
+function evalNSS(t) {{
+  const n = MODEL.nss;
+  const tt = Math.max(t, 1e-4);
+  const x1 = tt / n.tau1, x2 = tt / n.tau2;
+  const f1 = x1 < 1e-5 ? 1 - 0.5*x1 : (1 - Math.exp(-x1)) / x1;
+  const f2 = f1 - Math.exp(-x1);
+  const f3 = (x2 < 1e-5 ? 1 - 0.5*x2 : (1 - Math.exp(-x2)) / x2) - Math.exp(-x2);
+  return Math.max(n.beta0 + n.beta1*f1 + n.beta2*f2 + n.beta3*f3, 1e-4);
+}}
+
+function priceMetrics(cpn, mat, y, freq) {{
+  const n = Math.max(Math.round(mat * freq), 1);
   const c = 100.0 * cpn / freq;
   const r = y / freq;
   let pv = 0, macNum = 0, convNum = 0;
@@ -521,26 +573,138 @@ function calcBond() {{
   const modDur = macDur / (1 + r);
   const conv = convNum / (pv * Math.pow(1 + r, 2));
   const dv01 = modDur * pv * 0.0001;
-  document.getElementById('pr_out').innerHTML =
-    `Yield: <b>${{(y*100).toFixed(3)}}%</b> &nbsp;|&nbsp; Price: <b>₹${{pv.toFixed(2)}}</b> &nbsp;|&nbsp; ModDur: <b>${{modDur.toFixed(2)}}</b> &nbsp;|&nbsp; Convexity: <b>${{conv.toFixed(2)}}</b> &nbsp;|&nbsp; DV01: <b>₹${{dv01.toFixed(4)}}</b>`;
+  return {{ pv, modDur, conv, dv01 }};
 }}
 
-function renderBonds() {{
+function calcBond() {{
+  const rOrd = parseInt(document.getElementById('pr_rat').value);
+  const sec = document.getElementById('pr_sec').value;
+  const cpn = parseFloat(document.getElementById('pr_cpn').value) / 100.0;
+  const mat = Math.max(parseFloat(document.getElementById('pr_mat').value), 0.5);
+  const freq = parseInt(document.getElementById('pr_freq').value);
+  const stale = Math.max(parseFloat(document.getElementById('pr_stale').value), 0);
+  const ba = Math.max(parseFloat(document.getElementById('pr_ba').value), 1);
+  const cov = document.getElementById('pr_cov').value;
+
+  const tier = stale <= 3 && ba <= 12 ? 'LIQUID' : (stale <= 25 && ba <= 40 ? 'SEMI_LIQUID' : 'ILLIQUID');
+  const benchY = evalNSS(mat);
+  const illiqFeat = Math.log1p(stale) * (1.0 + ba / 50.0);
+  const spreadBps = Math.max(
+    MODEL.rating_cum_bps[rOrd] + (MODEL.sector_offsets[sec] || 0) +
+    MODEL.tenor_coef * mat + MODEL.log_tenor_coef * Math.log1p(mat) +
+    MODEL.illiquidity_coef * illiqFeat, 10.0
+  );
+  const qMap = MODEL.mondrian_q[cov] || MODEL.mondrian_q['0.9'];
+  const qAdj = (qMap && qMap[tier]) ? qMap[tier] : 35.0;
+  const halfW = qAdj + 0.35 * ba + 1.8 * Math.log1p(stale);
+  const spLo = Math.max(spreadBps - halfW, 5.0);
+  const spHi = spreadBps + halfW;
+
+  const yLo = benchY + spLo / 10000.0;
+  const yPt = benchY + spreadBps / 10000.0;
+  const yHi = benchY + spHi / 10000.0;
+
+  const mPt = priceMetrics(cpn, mat, yPt, freq);
+  const pLo = priceMetrics(cpn, mat, yHi, freq).pv;
+  const pHi = priceMetrics(cpn, mat, yLo, freq).pv;
+  const warns = [];
+  if (stale > 90) warns.push('STALE_QUOTE_GT_90D');
+  if (ba > 100) warns.push('WIDE_BID_ASK_GT_100BPS');
+
+  document.getElementById('pr_out').innerHTML =
+    `Tier: <b>${{tier}}</b> &nbsp;|&nbsp; NSS Bench: <b>${{(benchY*100).toFixed(2)}}%</b> &nbsp;|&nbsp; Spread: <b>${{spreadBps.toFixed(1)}} bps</b> [${{spLo.toFixed(1)}}, ${{spHi.toFixed(1)}}]<br/>` +
+    `Fair Yield: <b>${{(yPt*100).toFixed(3)}}%</b> &nbsp;|&nbsp; Fair Price (${{Math.round(parseFloat(cov)*100)}}% CI): <b>[₹${{pLo.toFixed(2)}}, ₹${{mPt.pv.toFixed(2)}}, ₹${{pHi.toFixed(2)}}]</b><br/>` +
+    `ModDur: <b>${{mPt.modDur.toFixed(2)}}y</b> &nbsp;|&nbsp; Convexity: <b>${{mPt.conv.toFixed(2)}}</b> &nbsp;|&nbsp; DV01: <b>₹${{mPt.dv01.toFixed(4)}}</b> &nbsp;|&nbsp; Flags: <b>${{warns.length ? warns.join(', ') : 'OK'}}</b>`;
+}}
+
+function randomizeBond() {{
+  document.getElementById('pr_rat').value = Math.floor(Math.random() * 12);
+  const secs = ['PSU_BANK', 'MANUFACTURING', 'TELECOM_TECH', 'INFRASTRUCTURE', 'NBFC'];
+  document.getElementById('pr_sec').value = secs[Math.floor(Math.random() * secs.length)];
+  document.getElementById('pr_cpn').value = (6.5 + Math.random() * 4.5).toFixed(2);
+  document.getElementById('pr_mat').value = (1 + Math.floor(Math.random() * 24) * 0.5).toFixed(1);
+  document.getElementById('pr_stale').value = Math.floor(Math.random() * 180);
+  document.getElementById('pr_ba').value = Math.floor(5 + Math.random() * 140);
+  calcBond();
+}}
+
+function simAci() {{
+  const shock = parseFloat(document.getElementById('sl_shock').value);
+  const gamma = parseFloat(document.getElementById('sl_gamma').value);
+  const noise = parseFloat(document.getElementById('sl_noise').value);
+  document.getElementById('lbl_shock').innerText = `+${{shock}} bps`;
+  document.getElementById('lbl_gamma').innerText = gamma.toFixed(2);
+  document.getElementById('lbl_noise').innerText = `${{noise}} bps`;
+
+  const n = 250, alphaTarget = 0.10;
+  let alphaT = alphaTarget, ewma = 0, covStatic = 0, covAci = 0;
+  const hist = [], roll = [];
+  for (let i = 0; i < n; i++) {{
+    // Deterministic pseudo-random normal via sin hash so slider is smooth & reproducible
+    const u1 = Math.abs(Math.sin((i + 1) * 12.9898) * 43758.5453) % 1;
+    const u2 = Math.abs(Math.sin((i + 1) * 78.233) * 43758.5453) % 1;
+    const z = Math.sqrt(-2 * Math.log(Math.max(u1, 1e-6))) * Math.cos(2 * Math.PI * u2);
+    const yErr = shock + z * noise;
+    const baseHalf = 42.0;
+    if (Math.abs(yErr) <= baseHalf) covStatic++;
+
+    const scale = Math.max(1.0 + (alphaTarget - alphaT) * 4.5, 0.7);
+    const halfW = baseHalf * scale;
+    const hit = (yErr >= ewma - halfW && yErr <= ewma + halfW) ? 1 : 0;
+    covAci += hit;
+    hist.push(hit);
+    alphaT = Math.min(Math.max(alphaT + gamma * (alphaTarget - (1 - hit)), 0.005), 0.45);
+    ewma = 0.88 * ewma + 0.12 * yErr;
+    const start = Math.max(0, i - 49);
+    const slice = hist.slice(start);
+    roll.push(slice.reduce((a, b) => a + b, 0) / slice.length);
+  }}
+  document.getElementById('aci_live_stats').innerHTML =
+    `Static CQR Coverage: <b>${{(100*covStatic/n).toFixed(1)}}%</b> &nbsp;|&nbsp; ` +
+    `ACI Streaming Coverage: <b>${{(100*covAci/n).toFixed(1)}}%</b> &nbsp;|&nbsp; ` +
+    `Final 50-Bond Rolling Coverage: <b>${{(100*roll[roll.length-1]).toFixed(1)}}%</b>`;
+
+  const w = 460, h = 240, pad = 42, pw = w - 2*pad, ph = h - 2*pad;
+  const pts = roll.map((v, i) => `${{(pad + (i/(n-1))*pw).toFixed(1)}},${{(h - pad - v*ph).toFixed(1)}}`).join(' ');
+  const ty = (h - pad - 0.90*ph).toFixed(1);
+  document.getElementById('aci_live_svg').innerHTML =
+    `<svg viewBox="0 0 ${{w}} ${{h}}" width="100%" height="240">` +
+    `<rect x="${{pad}}" y="${{pad}}" width="${{pw}}" height="${{ph}}" rx="8" fill="var(--plot-bg)" stroke="var(--border)"/>` +
+    `<line x1="${{pad}}" y1="${{ty}}" x2="${{w-pad}}" y2="${{ty}}" stroke="#ef4444" stroke-dasharray="4 4" stroke-width="1.5"/>` +
+    `<polyline fill="none" stroke="#a78bfa" stroke-width="2.5" points="${{pts}}"/>` +
+    `<text x="${{pad+8}}" y="${{ty-6}}" font-size="10" fill="#ef4444">90% Target Coverage</text>` +
+    `<text x="${{w/2}}" y="${{h-6}}" font-size="11" text-anchor="middle" fill="var(--muted)">Live Streaming ACI Recovery (50-bond rolling window)</text></svg>`;
+}}
+
+function getFilteredBonds() {{
   const q = document.getElementById('bx_search').value.toUpperCase();
   const tier = document.getElementById('bx_tier').value;
   const warn = document.getElementById('bx_warn').value;
-  const rows = BONDS.filter(b =>
-    b.isin.includes(q) &&
-    (tier === 'ALL' || b.tier === tier) &&
-    (warn === 'ALL' || b.warn !== 'OK')
-  ).slice(0, 50).map(b =>
+  return BONDS.filter(b =>
+    b.isin.includes(q) && (tier === 'ALL' || b.tier === tier) && (warn === 'ALL' || b.warn !== 'OK')
+  );
+}}
+
+function renderBonds() {{
+  const rows = getFilteredBonds().slice(0, 50).map(b =>
     `<tr><td><code>${{b.isin}}</code></td><td>${{b.tier}}</td><td>${{b.ttm}}y</td><td>${{b.yield_pct}}%</td><td>${{b.spread_bps}}</td>` +
     `<td>[${{b.p_lo}}, <b>${{b.p_pt}}</b>, ${{b.p_hi}}]</td><td>${{b.w_bps}} bps</td><td>${{b.dur}}</td><td>${{b.dv01}}</td><td>${{b.warn}}</td></tr>`
   ).join('');
   document.getElementById('bx_body').innerHTML = rows;
 }}
 
+function exportCsv() {{
+  const header = 'isin,tier,ttm,yield_pct,spread_bps,clean_lower,clean_point,clean_upper,width_bps,mod_dur,dv01,status\\n';
+  const body = getFilteredBonds().map(b => `${{b.isin}},${{b.tier}},${{b.ttm}},${{b.yield_pct}},${{b.spread_bps}},${{b.p_lo}},${{b.p_pt}},${{b.p_hi}},${{b.w_bps}},${{b.dur}},${{b.dv01}},"${{b.warn}}"`).join('\\n');
+  const blob = new Blob([header + body], {{ type: 'text/csv' }});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'yubi_valuations.csv';
+  a.click();
+}}
+
 calcBond();
+simAci();
 renderBonds();
 </script>
 </body>

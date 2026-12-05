@@ -148,6 +148,8 @@ def run(
         heatmap_5y=heatmap_5y,
         sample_results=sample_results,
         nss=engine.nss,
+        spread_model=engine.spread_model,
+        mondrian_q=engine.conformal.mondrian_q,
     )
 
     summary_payload = {
