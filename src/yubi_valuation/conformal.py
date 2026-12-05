@@ -288,3 +288,109 @@ class MondrianConformalCalibrator:
             group_coverage=group_cov,
             group_width_bps=group_width,
         )
+
+    def evaluate_adaptive_conformal_stress(
+        self,
+        observations: Sequence[MarketObservation],
+        nss: NSSParameters,
+        struct_model: MonotonicCreditSpreadModel,
+        nominal_coverage: float = 0.90,
+        gamma: float = 0.08,
+        use_true_fair: bool = True,
+    ) -> Tuple[CalibrationMetrics, List[float]]:
+        """Run Gibbs-Candes Adaptive Conformal Inference (ACI) over sequential stream.
+
+        Dynamically adjusts miscoverage level alpha_t = clip(alpha_t + gamma*(alpha - err_t))
+        and scales the CQR interval half-width by the normal-quantile ratio z(1-alpha_t/2)/z(1-alpha/2)
+        plus a streaming residual shift tracker to recover coverage under regime shifts.
+        """
+        lo_bps, pt_bps, hi_bps, _, _ = self.predict_spread_intervals(
+            observations, nss, struct_model, nominal_coverage=nominal_coverage
+        )
+        ttms = np.array(
+            [max(year_fraction(o.valuation_date, o.bond.maturity_date, o.bond.day_count), 0.01) for o in observations],
+            dtype=np.float64,
+        )
+        bench = nss.evaluate(ttms)
+        target_yields = np.array(
+            [
+                (o.true_fair_yield if (use_true_fair and o.true_fair_yield is not None) else o.market_yield)
+                for o in observations
+            ],
+            dtype=np.float64,
+        )
+        target_spread_bps = (target_yields - bench) * 10000.0
+
+        alpha_target = 1.0 - nominal_coverage
+        alpha_t = alpha_target
+        ewma_shift = 0.0
+        z_base = float(norm.ppf(1.0 - alpha_target / 2.0))
+
+        n = len(observations)
+        aci_lo = np.zeros(n, dtype=np.float64)
+        aci_hi = np.zeros(n, dtype=np.float64)
+        covered_arr = np.zeros(n, dtype=bool)
+        rolling_cov: List[float] = []
+
+        for i in range(n):
+            z_curr = float(norm.ppf(1.0 - np.clip(alpha_t, 0.002, 0.45) / 2.0))
+            scale = max(z_curr / z_base, 0.6)
+            half_w = 0.5 * (hi_bps[i] - lo_bps[i]) * scale
+            center = pt_bps[i] + ewma_shift
+
+            l_i = max(center - half_w, 0.0)
+            u_i = max(center + half_w, l_i)
+            aci_lo[i] = l_i
+            aci_hi[i] = u_i
+
+            y_i = float(target_spread_bps[i])
+            is_cov = (l_i <= y_i <= u_i)
+            covered_arr[i] = is_cov
+            err_t = 0.0 if is_cov else 1.0
+
+            # Gibbs-Candes ACI update + EWMA bias adaptation for sudden spread shocks
+            alpha_t = float(np.clip(alpha_t + gamma * (alpha_target - err_t), 0.002, 0.45))
+            ewma_shift = 0.88 * ewma_shift + 0.12 * (y_i - pt_bps[i])
+
+            win_start = max(0, i - 49)
+            rolling_cov.append(float(np.mean(covered_arr[win_start : i + 1])))
+
+        emp_cov = float(np.mean(covered_arr))
+        widths_bps = aci_hi - aci_lo
+        below_pen = np.where(target_spread_bps < aci_lo, (2.0 / alpha_target) * (aci_lo - target_spread_bps), 0.0)
+        above_pen = np.where(target_spread_bps > aci_hi, (2.0 / alpha_target) * (target_spread_bps - aci_hi), 0.0)
+        winkler = float(np.mean(widths_bps + below_pen + above_pen))
+
+        err_lo = target_spread_bps - aci_lo
+        err_hi = target_spread_bps - aci_hi
+        pinball_lo = np.maximum((alpha_target / 2.0) * err_lo, ((alpha_target / 2.0) - 1.0) * err_lo)
+        pinball_hi = np.maximum((1.0 - alpha_target / 2.0) * err_hi, ((1.0 - alpha_target / 2.0) - 1.0) * err_hi)
+        pinball = float(0.5 * (np.mean(pinball_lo) + np.mean(pinball_hi)))
+
+        group_cov: Dict[str, float] = {}
+        group_width: Dict[str, float] = {}
+        tiers = [o.liquidity_tier.value for o in observations]
+        for tier in LiquidityTier:
+            mask = np.array([t == tier.value for t in tiers], dtype=bool)
+            if np.any(mask):
+                group_cov[tier.value] = float(np.mean(covered_arr[mask]))
+                group_width[tier.value] = float(np.mean(widths_bps[mask]))
+
+        mae_bps = float(np.mean(np.abs(pt_bps - target_spread_bps)))
+        rmse_bps = float(np.sqrt(np.mean((pt_bps - target_spread_bps) ** 2)))
+
+        metrics = CalibrationMetrics(
+            nominal_coverage=nominal_coverage,
+            empirical_coverage=emp_cov,
+            coverage_gap=emp_cov - nominal_coverage,
+            mean_interval_width_bps=float(np.mean(widths_bps)),
+            mean_interval_width_price=0.0,
+            winkler_score_bps=winkler,
+            pinball_loss_bps=pinball,
+            point_mae_bps=mae_bps,
+            point_rmse_bps=rmse_bps,
+            point_mae_price=0.0,
+            group_coverage=group_cov,
+            group_width_bps=group_width,
+        )
+        return metrics, rolling_cov

@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+import pickle
 import time
+from pathlib import Path
 from typing import Dict, List, Sequence, Tuple
 
 import numpy as np
@@ -11,8 +13,10 @@ from yubi_valuation.conformal import SUPPORTED_COVERAGES, MondrianConformalCalib
 from yubi_valuation.domain import (
     BondValuationResult,
     CalibrationMetrics,
+    CreditRating,
     LiquidityTier,
     MarketObservation,
+    Sector,
     ValuationInterval,
 )
 from yubi_valuation.math_core import bond_risk_metrics, price_from_yield, year_fraction
@@ -170,3 +174,54 @@ class IlliquidValuationEngine:
             "batch_total_ms": float(batch_sec * 1000.0),
             "batch_throughput_bonds_per_sec": float(n_obs / batch_sec),
         }
+
+    def compute_sector_rating_heatmap(self, tenor_years: float = 5.0) -> Dict[str, Dict[str, float]]:
+        """Return 5x12 Sector x Rating structural spread matrix in bps."""
+        if not self.fitted:
+            raise RuntimeError("Engine must be fitted before computing heatmap.")
+        sectors = [s for s in Sector if s != Sector.SOVEREIGN]
+        return {
+            sec.value: self.spread_model.rating_curve_bps(tenor_years=tenor_years, sector=sec)
+            for sec in sectors
+        }
+
+    @staticmethod
+    def compute_portfolio_risk_summary(results: Sequence[BondValuationResult]) -> Dict[str, float]:
+        """Aggregate portfolio MV, weighted duration, DV01, and conformal haircut."""
+        if not results:
+            return {
+                "total_dirty_mv": 0.0,
+                "weighted_mod_duration": 0.0,
+                "total_dv01": 0.0,
+                "conformal_haircut_pct": 0.0,
+                "stale_warnings": 0.0,
+            }
+        mvs = np.array([r.interval.dirty_price_point for r in results], dtype=np.float64)
+        durs = np.array([r.modified_duration for r in results], dtype=np.float64)
+        dv01s = np.array([r.dv01 for r in results], dtype=np.float64)
+        haircuts = np.array([r.interval.clean_price_point - r.interval.clean_price_lower for r in results], dtype=np.float64)
+        total_mv = float(np.sum(mvs))
+        total_clean = float(np.sum([r.interval.clean_price_point for r in results]))
+        return {
+            "total_dirty_mv": total_mv,
+            "weighted_mod_duration": float(np.dot(mvs, durs) / max(total_mv, 1e-9)),
+            "total_dv01": float(np.sum(dv01s)),
+            "conformal_haircut_pct": float(100.0 * np.sum(haircuts) / max(total_clean, 1e-9)),
+            "stale_warnings": float(sum(1 for r in results if r.warnings)),
+        }
+
+    def save(self, path: Path) -> Path:
+        """Persist fitted engine state to disk."""
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with path.open("wb") as fh:
+            pickle.dump(self, fh)
+        return path
+
+    @classmethod
+    def load(cls, path: Path) -> "IlliquidValuationEngine":
+        """Load a persisted engine instance from disk."""
+        with path.open("rb") as fh:
+            obj = pickle.load(fh)
+        if not isinstance(obj, cls):
+            raise TypeError(f"Expected {cls.__name__}, got {type(obj).__name__}")
+        return obj

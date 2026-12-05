@@ -55,3 +55,44 @@ def test_latency_and_throughput_sla() -> None:
     bm = engine.benchmark_latency(test_obs, nominal_coverage=0.90, single_sample_runs=50)
     assert bm["single_p99_ms"] < 50.0
     assert bm["batch_throughput_bonds_per_sec"] > 200.0
+
+
+def test_aci_recovers_coverage_under_credit_shock() -> None:
+    tenors, yields = generate_sovereign_quotes(seed=42)
+    train_obs, cal_obs, test_obs = simulate_market_dataset(n_observations=1200, seed=42)
+    engine = IlliquidValuationEngine(seed=42).fit(tenors, yields, train_obs, cal_obs)
+    assert engine.nss is not None
+
+    shock_obs = apply_adversarial_stress(test_obs, scenario="CREDIT_WIDENING_SHOCK", seed=55)
+    static_m = engine.conformal.evaluate_calibration(
+        shock_obs, engine.nss, engine.spread_model, nominal_coverage=0.90, use_true_fair=True
+    )
+    aci_m, rolling = engine.conformal.evaluate_adaptive_conformal_stress(
+        shock_obs, engine.nss, engine.spread_model, nominal_coverage=0.90, gamma=0.08, use_true_fair=True
+    )
+    assert len(rolling) == len(shock_obs)
+    assert aci_m.empirical_coverage > static_m.empirical_coverage + 0.30
+    assert aci_m.empirical_coverage >= 0.65
+    assert rolling[-1] >= 0.75
+
+
+def test_engine_save_load_roundtrip_and_heatmap(tmp_path) -> None:
+    tenors, yields = generate_sovereign_quotes(seed=42)
+    train_obs, cal_obs, test_obs = simulate_market_dataset(n_observations=800, seed=42)
+    engine = IlliquidValuationEngine(seed=42).fit(tenors, yields, train_obs, cal_obs)
+
+    model_path = tmp_path / "engine.pkl"
+    engine.save(model_path)
+    loaded = IlliquidValuationEngine.load(model_path)
+
+    r1 = engine.valuate_batch(test_obs[:10], nominal_coverage=0.90)
+    r2 = loaded.valuate_batch(test_obs[:10], nominal_coverage=0.90)
+    for a, b in zip(r1, r2):
+        assert abs(a.interval.clean_price_point - b.interval.clean_price_point) < 1e-12
+        assert abs(a.interval.uncertainty_width_bps - b.interval.uncertainty_width_bps) < 1e-12
+
+    heatmap = loaded.compute_sector_rating_heatmap(tenor_years=5.0)
+    assert len(heatmap) == 5
+    risk = loaded.compute_portfolio_risk_summary(r2)
+    assert risk["total_dirty_mv"] > 0.0
+    assert risk["total_dv01"] > 0.0

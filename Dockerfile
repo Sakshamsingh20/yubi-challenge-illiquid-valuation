@@ -15,4 +15,7 @@ COPY tests /app/tests
 
 RUN pytest -q
 
+HEALTHCHECK --interval=30s --timeout=5s --retries=3 \
+  CMD python -c "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')" || exit 1
+
 CMD ["python", "-m", "yubi_valuation.cli", "run", "--seed", "42", "--n-bonds", "2500"]

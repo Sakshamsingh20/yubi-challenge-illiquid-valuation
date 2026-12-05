@@ -1,6 +1,11 @@
 # Yubi Illiquid Asset Valuation & Uncertainty Calibration Engine
 
+[![CI & Deploy Valuation Dashboard](https://github.com/Sakshamsingh20/yubi-challenge-illiquid-valuation/actions/workflows/deploy.yml/badge.svg)](https://github.com/Sakshamsingh20/yubi-challenge-illiquid-valuation/actions/workflows/deploy.yml)
+[![Live Terminal](https://img.shields.io/badge/Live%20Terminal-GitHub%20Pages-2563eb)](https://sakshamsingh20.github.io/yubi-challenge-illiquid-valuation/)
+
 **Problem Statement 2:** *Illiquid Asset Valuation & Uncertainty Calibration* — deterministic fixed-income pricing and distribution-free uncertainty quantification for non-actively traded corporate bonds.
+
+- **Live 5-Tab Institutional Dashboard:** https://sakshamsingh20.github.io/yubi-challenge-illiquid-valuation/
 
 ## Architecture & Execution Flow
 
